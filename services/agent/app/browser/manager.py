@@ -15,7 +15,7 @@ class BrowserManager:
         return self._browser is not None
 
     async def start(self) -> None:
-        if self._browser is None:
+        if self._browser is not None:
             return
 
         self._playwright = await async_playwright().start()
