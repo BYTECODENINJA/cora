@@ -39,10 +39,10 @@ class BrowserManager:
         page = await self._browser.new_page()
 
         try:
-            await page.goto(url, wait_until="loaded",
+            await page.goto(url, wait_until="domcontentloaded",
                             timeout=settings.navigation_timeout_ms)
             title = await page.title()
-            final_url = await page.url
+            final_url = page.url
             body_text = await page.inner_text("body")
             collapsed = " ".join(body_text.split())
             snippet = collapsed[:snippet_length]

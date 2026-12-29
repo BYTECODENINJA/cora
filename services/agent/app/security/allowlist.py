@@ -38,7 +38,7 @@ def assert_url_allowed(url: str, allowlist_path: str | None = None) -> None:
     if not hostname:
         raise HTTPException(status_code=400, detail="URL must include a host")
 
-    allowed = load_allowed_hosts[str](allowlist_path)
+    allowed = load_allowed_hosts(allowlist_path)
     if hostname not in allowed:
         raise HTTPException(
             status_code=400,
