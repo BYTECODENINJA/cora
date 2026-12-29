@@ -12,6 +12,6 @@ async def debug_navigate(body: NavigateRequest, request: Request) -> NavigateRes
 
     url = str(body.url)
     assert_url_allowed(url, settings.allowlist_path)
-    manager = request.app.state.manager
+    manager = request.app.state.browser_manager
     result = await manager.navigate_and_extract(url)
     return NavigateResponse(**result)
