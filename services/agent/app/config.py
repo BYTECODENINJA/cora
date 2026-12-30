@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     langsmith_project: str = "cora"
     cors_origins: str = "http://localhost:3000"
     llm_max_snapshot_chars: int = 4000
+    llm_structured_retries: int = 3
     sse_screenshot_min_interval_s: float = 1.0
 
 settings = Settings()
