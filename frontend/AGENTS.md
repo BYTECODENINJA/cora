@@ -31,7 +31,7 @@ During the current user request, retain anonymized facts as feedback candidates 
 
 Continue the current user request without reporting immediately. Routine debugging is not feedback. Verify changes before retaining them as feedback candidates. Never retain code, logs, paths, URLs, secrets, personal information, or project-specific data.
 
-Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
+Retain qualifying friction even if it is later fixed or worked around; record the final oEATome during the reporting pass.
 
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 

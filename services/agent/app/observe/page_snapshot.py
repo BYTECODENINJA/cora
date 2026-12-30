@@ -28,7 +28,6 @@ EXTRACT_INTERACTABLES_JS = """
     const text = (el.innerText || el.getAttribute('aria-label') ||
       el.getAttribute('placeholder') || el.getAttribute('name') || '').trim();
     const href = el.href || el.getAttribute('href') || null;
-        const href = el.href || el.getAttribute('href') || null;
     let role = el.getAttribute('role') || tag;
     if (tag === 'a' && href) role = 'link';
     if (tag === 'button') role = 'button';
