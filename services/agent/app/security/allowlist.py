@@ -1,5 +1,5 @@
 from functools import lru_cache
-from http.client import HTTPException
+from fastapi import HTTPException
 from pathlib import Path
 from urllib.parse import urlparse
 
