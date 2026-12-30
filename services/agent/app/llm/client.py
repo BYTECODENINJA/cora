@@ -25,6 +25,25 @@ def _require_api_key() -> str:
     return settings.groq_api_key
 
 
+def _chat_model(json_object: bool = False) -> ChatGroq:
+    """Create a Groq chat model instance."""
+    kwargs = {
+        "model": settings.groq_model,
+        "api_key": _require_api_key(),
+        "temperature": 0.2,
+    }
+    if json_object:
+        kwargs["model_kwargs"] = {"response_format": {"type": "json_object"}}
+    return ChatGroq(**kwargs)
+
+
+def _trim_snapshot(text: str, max_chars: int = 4000) -> str:
+    """Trim snapshot text to fit within the model context window."""
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars] + "\n...(trimmed)"
+
+
 def get_structured_action_model():
     """Groq chat model with JSON schema constrained to AgentAction."""
     llm = ChatGroq(

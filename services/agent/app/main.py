@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from app.config import settings
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import debug
+from app.api.routes import debug, tasks
 from app.browser.manager import BrowserManager
 
 browser_manager = BrowserManager()
@@ -32,6 +32,7 @@ app.add_middleware(
 )
 
 app.include_router(debug.router)
+app.include_router(tasks.router)
 
 @app.get("/health")
 async def health() -> dict[str, str]:
