@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     groq_api_key:str = ""
     groq_model:str = "openai/gpt-oss-20b"
     agent_max_steps: int = 10
+    agent_plan_with_llm: bool = False
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""
     langsmith_project: str = "cora"
