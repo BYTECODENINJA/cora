@@ -26,7 +26,10 @@ class BrowserManager:
         if self._browser is not None:
             return
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch(headless=runtime_settings.headless)
+        self._browser = await self._playwright.chromium.launch(
+            headless=runtime_settings.headless,
+            args=["--no-sandbox", "--ignore-certificate-errors"],
+        )
 
     async def restart(self) -> None:
         """Relaunch Chromium when headless mode changes at runtime."""
