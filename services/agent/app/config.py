@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     snapshot_output_dir: str = "data/snapshots"
 
     groq_api_key:str = ""
-    groq_model:str = "llama-3.3-70b-versatile"
+    groq_model:str = "openai/gpt-oss-20b"
+
+    agent_max_steps: int = 10
 
 settings = Settings()
