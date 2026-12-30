@@ -18,10 +18,21 @@ class Settings(BaseSettings):
     allowlist_path: str = str(DEFAULT_ALLOWLIST_PATH)
     max_snapshot_refs: int = 80
     snapshot_output_dir: str = "data/snapshots"
+    database_path: str = "data/agent.db"
 
     groq_api_key:str = ""
     groq_model:str = "openai/gpt-oss-20b"
-
     agent_max_steps: int = 10
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "cora"
+    cors_origins: str = "http://localhost:3000"
 
 settings = Settings()
+
+def _bootstrap_observability() -> None:
+    from app.observability.langsmith import apply_langsmith_env
+
+    apply_langsmith_env()
+
+_bootstrap_observability()
