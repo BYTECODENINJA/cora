@@ -148,7 +148,7 @@ async def run_langgraph_task(
 
         config = RunnableConfig(
             configurable={"page": page},
-            run_name="autonomous-web-agent",
+            run_name="cora",
             metadata=metadata,
         )
         cancelled = False
