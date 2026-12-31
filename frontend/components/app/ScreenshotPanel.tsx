@@ -21,7 +21,7 @@ export function ScreenshotPanel({
     const hero = variant === "hero";
 
     const shellClass = cn(
-        "flex w-full flex-col overflow-hidden rounded-lg border bg-zinc-950/5",
+        "flex w-full flex-col overflow-hidden rounded-lg border border-border bg-background",
         compact && "min-h-[280px] flex-1 lg:min-h-0",
         hero && "min-h-[280px]",
         !compact && !hero && "aspect-video",
@@ -33,7 +33,7 @@ export function ScreenshotPanel({
             <div
                 className={cn(
                     shellClass,
-                    "items-center justify-center border-dashed bg-gradient-to-b from-muted/30 to-muted/10 px-6 py-10 text-center",
+                    "items-center justify-center border-dashed bg-gradient-to-b from-card to-background px-6 py-10 text-center",
                 )}
             >
                 <div className="flex size-14 items-center justify-center rounded-2xl bg-background shadow-sm ring-1 ring-border/60">
@@ -50,7 +50,7 @@ export function ScreenshotPanel({
     const src = `data:${frame.mime};base64,${frame.base64}`;
 
     return (
-        <figure className={cn(shellClass, "border-zinc-800 bg-zinc-950 shadow-inner")}>
+        <figure className={cn(shellClass, "border-border bg-background shadow-inner")}>
             {/* eslint-disable-next-line @next/next/no-img-element -- SSE delivers base64 PNG */}
             <img
                 src={src}
@@ -61,11 +61,11 @@ export function ScreenshotPanel({
                     hero && "max-h-[560px]",
                 )}
             />
-            <figcaption className="shrink-0 border-t border-zinc-800 bg-zinc-900/95 px-3 py-2.5">
-                <p className="truncate text-sm font-medium text-zinc-100">
+            <figcaption className="shrink-0 border-t border-border bg-card/95 px-3 py-2.5">
+                <p className="truncate text-sm font-medium text-foreground">
                     {frame.title || "Current page"}
                 </p>
-                <p className="truncate text-xs text-zinc-400">{friendlyUrl(frame.url)}</p>
+                <p className="truncate text-xs text-muted-foreground">{friendlyUrl(frame.url)}</p>
             </figcaption>
         </figure>
     );

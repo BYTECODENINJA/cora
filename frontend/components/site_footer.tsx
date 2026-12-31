@@ -11,16 +11,16 @@ export function SiteFooter({ tone = "light" }: SiteFooterProps) {
         <footer
             className={
                 isDark
-                    ? "border-t border-zinc-800 bg-zinc-950"
-                    : "border-t border-zinc-200 bg-zinc-50"
+                    ? "border-t border-border bg-background"
+                    : "border-t border-border bg-card"
             }
         >
             <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                    <p className={`text-sm font-medium ${isDark ? "text-zinc-200" : "text-zinc-800"}`}>
+                    <p className="text-sm font-medium text-primary">
                         cora
                     </p>
-                    <p className={`mt-1 text-sm ${isDark ? "text-zinc-500" : "text-zinc-600"}`}>
+                    <p className="mt-1 text-sm text-muted-foreground">
                         Recommendations and links only — no checkout in the agent.
                     </p>
                 </div>
@@ -28,9 +28,7 @@ export function SiteFooter({ tone = "light" }: SiteFooterProps) {
                     <Link
                         href="https://github.com"
                         className={
-                            isDark
-                                ? "text-zinc-400 underline-offset-4 transition hover:text-white hover:underline"
-                                : "text-zinc-700 underline-offset-4 hover:underline"
+                            "text-muted-foreground underline-offset-4 transition hover:text-primary hover:underline"
                         }
                         target="_blank"
                         rel="noopener noreferrer"
@@ -40,9 +38,7 @@ export function SiteFooter({ tone = "light" }: SiteFooterProps) {
                     <a
                         href="#"
                         className={
-                            isDark
-                                ? "text-zinc-400 underline-offset-4 transition hover:text-white hover:underline"
-                                : "text-zinc-700 underline-offset-4 hover:underline"
+                            "text-muted-foreground underline-offset-4 transition hover:text-primary hover:underline"
                         }
                     >
                         Documentation

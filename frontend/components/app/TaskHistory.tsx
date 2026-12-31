@@ -124,7 +124,7 @@ export function TaskHistory() {
                                             <CardTitle className="text-base font-medium leading-snug">
                                                 {task.prompt.length > 120 ? `${task.prompt.slice(0, 120)}…` : task.prompt}
                                             </CardTitle>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-xs tabular-nums text-muted-foreground">
                                                 {formatHistoryDate(task.created_at)} · {workflowLabel(task.workflow)}
                                                 {task.link_count > 0 ? ` · ${task.link_count} links` : null}
                                             </p>

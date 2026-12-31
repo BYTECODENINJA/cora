@@ -62,7 +62,7 @@ export function ResultsList({ items, result }: ResultsListProps) {
                                 {item.summary && <CardDescription>{item.summary}</CardDescription>}
                             </CardHeader>
                             {(item.price || item.source_site) && (
-                                <CardContent className="pt-0 text-xs text-muted-foreground">
+                                <CardContent className="pt-0 text-xs tabular-nums text-muted-foreground">
                                     {item.price && <span>{item.price}</span>}
                                     {item.price && item.source_site && " · "}
                                     {item.source_site && <span>{item.source_site}</span>}

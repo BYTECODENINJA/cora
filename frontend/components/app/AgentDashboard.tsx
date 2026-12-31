@@ -134,7 +134,7 @@ export function AgentDashboard() {
         <div className="flex min-h-[calc(100vh-12rem)] flex-col gap-5 lg:gap-6">
             <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="font-display text-3xl tracking-tight">{workspace.title}</h1>
+                    <h1 className="font-heading text-3xl font-bold tracking-tight">{workspace.title}</h1>
                     <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                         {workspace.subtitle}
                     </p>

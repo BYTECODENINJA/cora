@@ -60,7 +60,7 @@ export function WorkflowPicker({
                             sidebar ? "w-full p-3" : "rounded-xl p-4",
                             "hover:border-primary/40 hover:bg-accent/30",
                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            selected && "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/25",
+                            selected && "border-primary border-l-2 border-l-primary bg-primary/10 shadow-sm ring-1 ring-primary/25",
                             disabled && "pointer-events-none opacity-60",
                         )}
                     >
