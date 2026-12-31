@@ -19,6 +19,8 @@ from app.tasks.run_control import run_control
 def _step_limit(_workflow_id: str | None, max_steps: int | None) -> int:
     if max_steps is not None:
         return max_steps
+    if _workflow_id in {"marketplace", "electronics", "fashion"}:
+        return max(runtime_settings.agent_max_steps, 50)
     return runtime_settings.agent_max_steps
 
 
@@ -31,6 +33,7 @@ async def run_langgraph_task(
     task_id: str | None = None,
     event_bus: TaskEventBus | None = None,
     user_prompt: str | None = None,
+    resume_session: bool = False,
 ) -> RunSyncResponse:
     """Run compiled LangGraph inside one Playwright tab."""
     limit = _step_limit(workflow_id, max_steps)
@@ -55,6 +58,13 @@ async def run_langgraph_task(
         "proposed_action": None,
         "items": [],
         "sources_used": [],
+        "workflow_id": workflow_id or "",
+        "research_log": "",
+        "research_summary": "",
+        "search_stage": 0,
+        "stores_searched": [],
+        "stores_attempted": [],
+        "unavailable_sources": [],
     }
 
     metadata: dict[str, str] = {}
@@ -130,7 +140,11 @@ async def run_langgraph_task(
         if node_name == "execute" and update.get("last_error"):
             await event_bus.publish("error", {"message": update["last_error"]})
 
-    async with browser_manager.open_page(start_url) as page:
+    async with browser_manager.open_page(
+        start_url,
+        task_id=task_id,
+        resume=resume_session,
+    ) as page:
         bootstrapped = await bootstrap_wikipedia(page)
         if workflow_id == "knowledge":
             await reveal_reading_sections(page)
@@ -164,6 +178,8 @@ async def run_langgraph_task(
                     continue
                 final_state = {**final_state, **update}
                 await _handle_node_update(node_name, update, page)
+        if task_id and final_state.get("status") == "need_human":
+            browser_manager.retain_page(task_id, page)
 
     if cancelled:
         return build_run_response(
@@ -186,6 +202,7 @@ async def run_langgraph_task(
         final_title=final_state.get("current_title") or "",
         steps=final_state.get("steps") or [],
         message=final_state.get("message"),
+        research_summary=final_state.get("research_summary"),
         items_raw=final_state.get("items"),
         sources_used=final_state.get("sources_used"),
     )

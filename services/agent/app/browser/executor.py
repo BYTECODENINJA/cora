@@ -73,12 +73,25 @@ async def _scroll_element_into_view(element) -> None:
 
 async def _navigate_allowlisted(page: Page, url: str) -> None:
     validate_url_allowed(url, settings.allowlist_path)
-    await page.goto(
-        url,
-        wait_until="domcontentloaded",
-        timeout=settings.navigation_timeout_ms,
-    )
-    await wait_for_page_stable(page)
+    previous_url = page.url
+    navigation_timed_out = False
+    try:
+        await page.goto(
+            url,
+            wait_until="domcontentloaded",
+            timeout=settings.navigation_timeout_ms,
+        )
+    except PlaywrightTimeoutError:
+        if page.url == previous_url or page.url in {"", "about:blank"}:
+            raise
+        navigation_timed_out = True
+    if navigation_timed_out:
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=2_000)
+        except PlaywrightTimeoutError:
+            pass
+    else:
+        await wait_for_page_stable(page)
     _enforce_post_navigation(page)
 
 
@@ -182,6 +195,21 @@ async def _search_via_url(page: Page, query: str) -> bool:
         return True
     if "ebay." in host:
         await _navigate_allowlisted(page, f"https://{host}/sch/i.html?_nkw={q}")
+        return True
+    if host == "jumia.co.ke" or host.endswith(".jumia.co.ke"):
+        await _navigate_allowlisted(page, f"https://{host}/catalog/?q={q}")
+        return True
+    if host == "saruk.co.ke" or host.endswith(".saruk.co.ke"):
+        await _navigate_allowlisted(page, f"https://{host}/?s={q}&post_type=product")
+        return True
+    if host == "avechi.co.ke" or host.endswith(".avechi.co.ke"):
+        await _navigate_allowlisted(page, f"https://{host}/?s={q}&post_type=product")
+        return True
+    if host == "nike.com" or host.endswith(".nike.com"):
+        await _navigate_allowlisted(page, f"https://{host}/w?q={q}")
+        return True
+    if host == "asos.com" or host.endswith(".asos.com"):
+        await _navigate_allowlisted(page, f"https://{host}/search/?q={q}")
         return True
     if "bestbuy." in host:
         await _navigate_allowlisted(page, f"https://{host}/site/searchpage.jsp?st={q}")

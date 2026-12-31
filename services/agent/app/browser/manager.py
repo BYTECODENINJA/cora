@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from playwright.async_api import Browser, Page, Playwright, async_playwright
+from playwright.async_api import Browser, Page, Playwright, TimeoutError as PlaywrightTimeoutError, async_playwright
 
 from app.config import settings
 from app.runtime_settings import runtime_settings
 from app.observe.page_snapshot import build_page_snapshot
+from app.security.allowlist import assert_page_allowed
 
 
 class BrowserManager:
@@ -17,6 +18,7 @@ class BrowserManager:
     def __init__(self) -> None:
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
+        self._retained_pages: dict[str, Page] = {}
 
     @property
     def is_running(self) -> bool:
@@ -37,6 +39,7 @@ class BrowserManager:
         await self.start()
 
     async def stop(self) -> None:
+        self._retained_pages.clear()
         if self._browser is not None:
             await self._browser.close()
             self._browser = None
@@ -45,17 +48,50 @@ class BrowserManager:
             self._playwright = None
 
     @asynccontextmanager
-    async def open_page(self, url: str) -> AsyncIterator[Page]:
-        """Navigate to allowlisted URL in a disposable tab."""
+    async def open_page(
+        self,
+        url: str,
+        *,
+        task_id: str | None = None,
+        resume: bool = False,
+    ) -> AsyncIterator[Page]:
+        """Open a task tab, or reuse its retained page after human assistance."""
         if self._browser is None:
             msg = "Browser is not started"
             raise RuntimeError(msg)
 
-        page = await self._browser.new_page()
+        page = self._retained_pages.pop(task_id, None) if task_id and resume else None
+        reused = page is not None and not page.is_closed()
+        if not reused:
+            page = await self._browser.new_page()
         try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=settings.navigation_timeout_ms)
+            if not reused:
+                try:
+                    await page.goto(url, wait_until="domcontentloaded", timeout=settings.navigation_timeout_ms)
+                except PlaywrightTimeoutError:
+                    if page.url in {"", "about:blank"}:
+                        raise
+                assert_page_allowed(page.url, settings.allowlist_path)
             yield page
         finally:
+            if not task_id or self._retained_pages.get(task_id) is not page:
+                await page.close()
+
+    def retain_page(self, task_id: str, page: Page) -> None:
+        """Keep a paused task's page open so a human can resolve a browser challenge."""
+        if not page.is_closed():
+            self._retained_pages[task_id] = page
+
+    def retained_page(self, task_id: str) -> Page | None:
+        page = self._retained_pages.get(task_id)
+        if page is None or page.is_closed():
+            self._retained_pages.pop(task_id, None)
+            return None
+        return page
+
+    async def close_retained_page(self, task_id: str) -> None:
+        page = self._retained_pages.pop(task_id, None)
+        if page is not None and not page.is_closed():
             await page.close()
 
     async def navigate_and_extract(self, url: str, snippet_length: int = 500) -> dict[str, str]:

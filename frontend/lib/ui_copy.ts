@@ -76,7 +76,7 @@ export const alerts = {
     stoppedTitle: "Search stopped",
     stoppedDefault: "You stopped this search. Start again whenever you’re ready.",
     needHuman:
-        "This site needs you for a moment (sign-in or verification). Complete it in the browser, then try again.",
+        "This site needs you for a moment (sign-in or verification). Use the interactive browser above, then continue.",
     networkError: "We lost connection to the server. Check that the app is running and try again.",
     unknownError: "Something unexpected happened. Please try once more.",
     notASearch:
@@ -141,5 +141,5 @@ export function humanizeRunMessage(raw: string | null | undefined, fallback: str
     if (lower.includes("execution context was destroyed") || lower.includes("context was destroyed")) {
         return "The page changed while we were working. Please run your search again.";
     }
-    return raw.length > 120 ? alerts.unknownError : raw;
+    return raw.length > 1200 ? `${raw.slice(0, 1197)}…` : raw;
 }

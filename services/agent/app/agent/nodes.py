@@ -1,6 +1,7 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from playwright.async_api import Page
+from urllib.parse import urlparse
 
 from app.browser.executor import execute_action
 from app.browser.page_utils import is_navigation_context_error, wait_for_page_stable
@@ -11,6 +12,42 @@ from app.schemas.action import ActionType, AgentAction
 from app.schemas.tasks import StepRecord
 from app.agent.state import AgentState
 from app.guardrails.prompt import PromptGuardrailError, USER_MESSAGE, assert_actionable_prompt
+from app.workflows.registry import (
+    PRODUCT_RETAIL_SOURCES,
+    PRODUCT_STORE_HOSTS,
+    product_search_queries,
+    product_store_search_url,
+)
+
+
+_HUMAN_GATE_MARKERS = (
+    "captcha",
+    "recaptcha",
+    "hcaptcha",
+    "verify you are human",
+    "verify you're human",
+    "checking your browser",
+    "unusual traffic",
+    "automated requests",
+    "access denied",
+)
+_UNREACHABLE_MARKERS = (
+    "err_address_unreachable",
+    "err_name_not_resolved",
+    "err_connection_refused",
+    "err_connection_reset",
+    "err_connection_closed",
+    "err_timed_out",
+    "ns_error_unknown_host",
+)
+
+
+def _human_gate_reason(title: str, url: str, body: str) -> str | None:
+    page_text = " ".join((title, url, body[:12_000])).lower()
+    marker = next((item for item in _HUMAN_GATE_MARKERS if item in page_text), None)
+    if marker is None:
+        return None
+    return f"A site verification or access challenge was detected ({marker})."
 
 
 async def guardrail_node(state: AgentState) -> dict:
@@ -94,10 +131,44 @@ def _action_streak(steps: list, action_type: ActionType) -> int:
 async def observe_node(state: AgentState, config: RunnableConfig) -> dict:
     page = _page_from_config(config)
     snapshot = await build_page_observation(page, settings.max_snapshot_refs)
+    try:
+        body_text = await page.locator("body").inner_text(timeout=2_000)
+    except Exception:  # noqa: BLE001
+        body_text = ""
+    gate_reason = _human_gate_reason(snapshot["title"], snapshot["final_url"], body_text)
+    stores_searched = list(state.get("stores_searched") or [])
+    stores_attempted = list(state.get("stores_attempted") or [])
+    workflow_id = state.get("workflow_id")
+    if workflow_id in {"marketplace", "electronics", "fashion"}:
+        host = (urlparse(snapshot["final_url"]).hostname or "").lower()
+        for source, source_host in PRODUCT_STORE_HOSTS.items():
+            if (host == source_host or host.endswith(f".{source_host}")) and source not in stores_searched:
+                stores_searched.append(source)
+            if host == source_host or host.endswith(f".{source_host}"):
+                if source not in stores_attempted:
+                    stores_attempted.append(source)
+                break
+    snapshot_text = snapshot["snapshot_text"]
+    product_workflow = workflow_id in {"marketplace", "electronics", "fashion"}
+    if product_workflow and body_text:
+        snapshot_text += f"\n\nVisible product and page text:\n{body_text[:1_800]}"
+    if product_workflow:
+        product_links = [line for line in snapshot["snapshot_text"].splitlines() if "href=" in line][:8]
+        page_record_text = "\n".join(product_links) + f"\nVisible page text:\n{body_text[:900]}"
+    else:
+        page_record_text = snapshot_text
+    page_record = f"\n\n--- {snapshot['title']} ({snapshot['final_url']}) ---\n{page_record_text}"
+    research_log = state.get("research_log") or ""
+    if snapshot["final_url"] not in research_log:
+        research_log = (research_log + page_record)[-64_000:]
     return {
-        "snapshot_text": snapshot["snapshot_text"],
+        "snapshot_text": snapshot_text,
         "current_title": snapshot["title"],
         "current_url": snapshot["final_url"],
+        "human_gate": gate_reason or "",
+        "research_log": research_log,
+        "stores_searched": stores_searched,
+        "stores_attempted": stores_attempted,
     }
 
 
@@ -113,6 +184,49 @@ def _click_streak(steps: list, ref: int) -> int:
 
 
 async def act_node(state: AgentState) -> dict:
+    if state.get("human_gate"):
+        reason = state["human_gate"]
+        return {
+            "proposed_action": AgentAction(
+                thought=reason,
+                action_type=ActionType.NEED_HUMAN,
+                reason=(
+                    f"{reason} The run is paused. Review the page screenshot and resolve the "
+                    "challenge if possible. Resume retries the page in the agent browser."
+                ),
+            ).model_dump(mode="json"),
+        }
+    if state.get("workflow_id") in {"marketplace", "electronics", "fashion"}:
+        query_options = product_search_queries(state.get("user_prompt") or state["prompt"])
+        stage = min(state.get("search_stage", 0), len(query_options) - 1)
+        attempted = list(state.get("stores_attempted") or [])
+        unavailable = list(state.get("unavailable_sources") or [])
+        next_source = next(
+            (source for source in PRODUCT_RETAIL_SOURCES if source not in attempted and source not in unavailable),
+            None,
+        )
+        if next_source is not None:
+            next_url = product_store_search_url(next_source, query_options[stage])
+            return {
+                "stores_attempted": [*attempted, next_source],
+                "proposed_action": AgentAction(
+                    thought=f"Searching {next_source} with a short product keyword query.",
+                    action_type=ActionType.NAVIGATE,
+                    url=next_url,
+                ).model_dump(mode="json"),
+            }
+        if stage + 1 < len(query_options):
+            next_stage = stage + 1
+            first_source = PRODUCT_RETAIL_SOURCES[0]
+            return {
+                "search_stage": next_stage,
+                "stores_attempted": list(unavailable),
+                "proposed_action": AgentAction(
+                    thought="Searching all stores for the next product specification.",
+                    action_type=ActionType.NAVIGATE,
+                    url=product_store_search_url(first_source, query_options[next_stage]),
+                ).model_dump(mode="json"),
+            }
     steps = list(state.get("steps") or [])
     if _action_streak(steps, ActionType.SCROLL) >= 2:
         return {
@@ -136,7 +250,11 @@ async def act_node(state: AgentState) -> dict:
                     f"\n\nSystem: You already clicked ref {ref} multiple times without progress. "
                     "Use scroll, a different ref, navigate with a full https URL from an href, or done."
                 )
-    proposed = await propose_next_action(goal, state["snapshot_text"] + stuck_note)
+    prior_pages = state.get("research_log") or ""
+    proposed = await propose_next_action(
+        goal,
+        f"Current page:\n{state['snapshot_text']}\n\nPreviously visited stores:\n{prior_pages}{stuck_note}",
+    )
     if (
         proposed.action_type == ActionType.CLICK
         and proposed.ref is not None
@@ -152,9 +270,16 @@ async def act_node(state: AgentState) -> dict:
 async def execute_node(state: AgentState, config: RunnableConfig) -> dict:
     page = _page_from_config(config)
     action = AgentAction.model_validate(state["proposed_action"])
+    if state.get("workflow_id") in {"marketplace", "electronics", "fashion"} and action.action_type == ActionType.TYPE:
+        terms = (action.text or "").split()
+        if len(terms) > 4:
+            query_options = product_search_queries(state.get("user_prompt") or state["prompt"])
+            query_index = min(max(state.get("step_count", 0), 0), len(query_options) - 1)
+            action = action.model_copy(update={"text": query_options[query_index]})
     step_index = state.get("step_count", 0) + 1
     execution: dict | None = None
     execution_error: str | None = None
+    unavailable_source: str | None = None
     try:
         execution = await execute_action(page, action)
     except (ValueError, Exception) as exc:  # noqa: BLE001
@@ -162,6 +287,26 @@ async def execute_node(state: AgentState, config: RunnableConfig) -> dict:
         if is_navigation_context_error(exc):
             execution_error = None
             execution = {"status": "ok", "detail": "recovered_after_navigation"}
+        elif (
+            state.get("workflow_id") in {"marketplace", "electronics", "fashion"}
+            and action.action_type == ActionType.NAVIGATE
+            and any(marker in execution_error.lower() for marker in _UNREACHABLE_MARKERS)
+        ):
+            target_host = (urlparse(action.url or "").hostname or "").lower()
+            unavailable_source = next(
+                (
+                    source for source, source_host in PRODUCT_STORE_HOSTS.items()
+                    if target_host == source_host or target_host.endswith(f".{source_host}")
+                ),
+                None,
+            )
+            if unavailable_source:
+                execution = {
+                    "status": "unavailable",
+                    "detail": execution_error,
+                    "url": action.url,
+                }
+                execution_error = None
 
     for attempt in range(3):
         try:
@@ -199,6 +344,15 @@ async def execute_node(state: AgentState, config: RunnableConfig) -> dict:
         "snapshot_text": snapshot["snapshot_text"],
         "last_error": execution_error,
     }
+    if unavailable_source:
+        unavailable = list(state.get("unavailable_sources") or [])
+        if unavailable_source not in unavailable:
+            unavailable.append(unavailable_source)
+        update["unavailable_sources"] = unavailable
+        update["research_log"] = (
+            (state.get("research_log") or "")
+            + f"\n\n--- {unavailable_source} --- Could not connect to this store."
+        )[-64_000:]
     if execution_error:
         update["status"] = "error"
         update["message"] = execution_error
@@ -260,12 +414,20 @@ async def extract_node(state: AgentState) -> dict:
     try:
         extraction = await extract_recommendations(
             state["prompt"],
-            state.get("snapshot_text") or "",
+            state.get("research_log") or state.get("snapshot_text") or "",
             page_url=state.get("current_url") or state["start_url"],
         )
+        sources_used = set(extraction.sources_used)
+        if state.get("workflow_id") in {"marketplace", "electronics", "fashion"}:
+            sources_used.update(
+                PRODUCT_STORE_HOSTS[source]
+                for source in (state.get("stores_searched") or [])
+                if source in PRODUCT_STORE_HOSTS
+            )
         return {
             "items": [item.model_dump(mode="json") for item in extraction.items],
-            "sources_used": extraction.sources_used,
+            "sources_used": sorted(sources_used),
+            "research_summary": extraction.summary or "",
         }
     except Exception:  # noqa: BLE001
         page_url = state.get("current_url") or state["start_url"]
@@ -279,6 +441,7 @@ async def extract_node(state: AgentState) -> dict:
         return {
             "items": [fallback.model_dump(mode="json")],
             "sources_used": [host] if host else [],
+            "research_summary": "",
         }
 
 

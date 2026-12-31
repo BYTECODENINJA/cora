@@ -12,6 +12,8 @@ export type RecommendationItem = {
     url: string;
     summary?: string | null;
     price?: string | null;
+    shipping_fee?: string | null;
+    delivered_total?: string | null;
     image_url?: string | null;
     source_site?: string | null;
 };

@@ -256,7 +256,7 @@ export function AgentDashboard() {
                     </div>
                 </aside>
 
-                <LivePreview frame={screenshot} stage={runStage} phase={phase} size="compact" />
+                <LivePreview frame={screenshot} stage={runStage} phase={phase} taskId={taskId} size="compact" />
             </div>
 
             <div className="space-y-4">

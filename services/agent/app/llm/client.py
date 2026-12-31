@@ -25,8 +25,15 @@ Rules:
 - Never navigate to Wikipedia Special:Search if the snapshot URL is already a /wiki/ article.
 - Use "done" when the goal is already satisfied on the current page.
 - Use "need_human" for CAPTCHA, login, or blocked steps.
+- For product research, decompose the request into explicit specs, budget, and inferred needs before searching.
+- Never put the full user prompt or a sentence in a store search field. Search with short 2–4 word phrases.
+- Search the primary bottleneck spec first, then secondary specs. For local AI model use, infer a dedicated NVIDIA RTX GPU.
+- Search every retail source listed in the workflow, including Kenyan sources, before ranking or finishing. Record product title, direct product URL, visible price/currency, and relevant specs from each source; state when a source could not be reached.
+- After the initial store pass, cross-check specific model names on other stores. Filter results against the requested specs and budget, then rank by match and value.
+- If no products satisfy all constraints, return the three closest matches and name the compromised spec for each.
+- For multi-item requests, include item prices, shipping ("Calculated at checkout" when unavailable), and a combined total. Never invent prices or fees; keep different currencies separate.
 - Do not suggest cart, checkout, or payment actions.
-- Prefer done as soon as the page lists useful links; avoid unnecessary scroll or click loops.
+- For product research, use done only after every configured retail source has been searched and results have been compared. For other tasks, finish when the page lists enough useful links.
 - Prefer the smallest safe step (one click or one field) per turn.
 - For Wikipedia / in-page section links (href starting with #), prefer scroll instead of click.
 - Never repeat the same ref click more than once; switch strategy or use done.

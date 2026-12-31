@@ -22,3 +22,11 @@ class AgentState(TypedDict, total=False):
     last_error: str | None
     items: list[dict]
     sources_used: list[str]
+    human_gate: str
+    research_log: str
+    research_summary: str
+    workflow_id: str
+    search_stage: int
+    stores_searched: list[str]
+    stores_attempted: list[str]
+    unavailable_sources: list[str]

@@ -13,6 +13,7 @@ def build_run_response(
     message: str | None,
     items_raw: list[dict] | None,
     sources_used: list[str] | None,
+    research_summary: str | None = None,
 ) -> RunSyncResponse:
     items = [RecommendationItem.model_validate(item) for item in (items_raw or [])]
     return RunSyncResponse(
@@ -22,7 +23,7 @@ def build_run_response(
         final_url=final_url,
         final_title=final_title,
         steps=steps,
-        message=message,
+        message=research_summary or message,
         items=items,
         sources_used=sources_used or [],
         steps_count=len(steps),

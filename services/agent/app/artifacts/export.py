@@ -26,7 +26,7 @@ def export_json(result: RunSyncResponse) -> str:
 def export_csv(result: RunSyncResponse) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["title", "url", "summary", "price", "source_site"])
+    writer.writerow(["title", "url", "summary", "price", "shipping_fee", "delivered_total", "source_site"])
     for item in result.items:
         writer.writerow(
             [
@@ -34,6 +34,8 @@ def export_csv(result: RunSyncResponse) -> str:
                 str(item.url),
                 item.summary or "",
                 item.price or "",
+                item.shipping_fee or "",
+                item.delivered_total or "",
                 item.source_site or "",
             ],
         )
@@ -60,7 +62,14 @@ def export_markdown(result: RunSyncResponse) -> str:
         lines.append(f"- [{item.title}]({item.url})")
         if item.summary:
             lines.append(f"  - {item.summary}")
-        if item.price or item.source_site:
-            meta = " · ".join(p for p in (item.price, item.source_site) if p)
+        if item.price or item.shipping_fee or item.delivered_total or item.source_site:
+            meta = " · ".join(
+                p for p in (
+                    f"Item: {item.price}" if item.price else None,
+                    f"Shipping: {item.shipping_fee}" if item.shipping_fee else None,
+                    f"Total: {item.delivered_total}" if item.delivered_total else None,
+                    item.source_site,
+                ) if p
+            )
             lines.append(f"  - {meta}")
     return "\n".join(lines) + "\n"

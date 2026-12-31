@@ -1,6 +1,8 @@
+import asyncio
+import base64
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, StreamingResponse
 
 from app.artifacts.export import export_csv, export_json, export_markdown
@@ -35,6 +37,7 @@ async def _run_agent_job(
     start_url: str,
     workflow_id: str | None,
     bus: TaskEventBus | None,
+    resume_session: bool = False,
 ) -> None:
     if run_control.is_cancelled(entry.task_id):
         task_store.update(entry.task_id, status="cancelled", error="Search stopped.")
@@ -53,6 +56,7 @@ async def _run_agent_job(
             task_id=entry.task_id,
             event_bus=bus,
             user_prompt=entry.prompt,
+            resume_session=resume_session,
         )
         if result.status == "cancelled":
             task_store.update(entry.task_id, status="cancelled", result=result, error=None)
@@ -160,13 +164,22 @@ async def list_tasks(limit: int = 50) -> TaskListResponse:
 
 
 @router.post("/{task_id}/cancel", status_code=202)
-async def cancel_task(task_id: str) -> dict[str, str]:
+async def cancel_task(task_id: str, request: Request) -> dict[str, str]:
     """Request cooperative stop for a queued or running task."""
     entry = task_store.get(task_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Task not found")
     if entry.status in ("completed", "failed", "cancelled"):
         raise HTTPException(status_code=409, detail=f"Task already {entry.status}")
+    if entry.status == "paused":
+        run_control.clear(task_id)
+        await request.app.state.browser_manager.close_retained_page(task_id)
+        task_store.update(task_id, status="cancelled", error="Search stopped.")
+        bus = task_store.event_bus(task_id)
+        if bus is not None:
+            await bus.publish("status", {"status": "cancelled", "task_id": task_id})
+            await bus.close()
+        return {"task_id": task_id, "status": "cancelled"}
     run_control.request_cancel(task_id)
     bus = task_store.event_bus(task_id)
     if entry.status == "queued":
@@ -225,6 +238,7 @@ async def resume_task(
                 start_url=resume_url,
                 workflow_id=workflow_id,
                 bus=bus,
+                resume_session=True,
             )
 
         await task_store.run_locked(_work)
@@ -291,6 +305,77 @@ async def stream_task(task_id: str, request: Request) -> StreamingResponse:
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.websocket("/{task_id}/browser")
+async def interactive_browser(task_id: str, websocket: WebSocket) -> None:
+    """Stream and control the retained browser page while a task waits for human help."""
+    origin = websocket.headers.get("origin")
+    allowed_origins = {item.strip() for item in settings.cors_origins.split(",") if item.strip()}
+    if origin and origin not in allowed_origins:
+        await websocket.close(code=4403)
+        return
+    entry = task_store.get(task_id)
+    manager = websocket.app.state.browser_manager
+    page = manager.retained_page(task_id)
+    if entry is None or entry.status != "paused" or page is None:
+        await websocket.close(code=4404)
+        return
+
+    await websocket.accept()
+    viewport = page.viewport_size or {"width": 1280, "height": 720}
+    try:
+        while True:
+            current_entry = task_store.get(task_id)
+            if current_entry is None or current_entry.status != "paused":
+                await websocket.close(code=1000)
+                return
+            frame = await page.screenshot(type="jpeg", quality=55, full_page=False)
+            await websocket.send_json(
+                {
+                    "type": "frame",
+                    "mime": "image/jpeg",
+                    "base64": base64.b64encode(frame).decode("ascii"),
+                    "width": viewport["width"],
+                    "height": viewport["height"],
+                    "url": page.url,
+                    "title": await page.title(),
+                },
+            )
+            try:
+                event = await asyncio.wait_for(websocket.receive_json(), timeout=0.15)
+            except TimeoutError:
+                continue
+            action = event.get("action")
+            if action in {"click", "move", "down", "up"}:
+                x = round(max(0.0, min(1.0, float(event.get("x", 0)))) * viewport["width"])
+                y = round(max(0.0, min(1.0, float(event.get("y", 0)))) * viewport["height"])
+                if action == "click":
+                    button = event.get("button")
+                    await page.mouse.click(x, y, button=button if button in {"left", "middle", "right"} else "left")
+                elif action == "down":
+                    await page.mouse.move(x, y)
+                    await page.mouse.down()
+                elif action == "up":
+                    await page.mouse.move(x, y)
+                    await page.mouse.up()
+                else:
+                    await page.mouse.move(x, y)
+            elif action == "scroll":
+                delta_y = max(-1600, min(1600, int(event.get("delta_y", 0))))
+                await page.mouse.wheel(0, delta_y)
+            elif action == "key":
+                key = event.get("key")
+                if isinstance(key, str) and 0 < len(key) <= 64:
+                    await page.keyboard.press(key)
+            elif action == "text":
+                value = event.get("text")
+                if isinstance(value, str) and value:
+                    await page.keyboard.insert_text(value[:300])
+    except WebSocketDisconnect:
+        return
+    except Exception:  # noqa: BLE001
+        return
 
 
 @router.get("/{task_id}", response_model=TaskStatusResponse)

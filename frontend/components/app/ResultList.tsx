@@ -61,11 +61,12 @@ export function ResultsList({ items, result }: ResultsListProps) {
                                 </CardTitle>
                                 {item.summary && <CardDescription>{item.summary}</CardDescription>}
                             </CardHeader>
-                            {(item.price || item.source_site) && (
-                                <CardContent className="pt-0 text-xs tabular-nums text-muted-foreground">
-                                    {item.price && <span>{item.price}</span>}
-                                    {item.price && item.source_site && " · "}
-                                    {item.source_site && <span>{item.source_site}</span>}
+                            {(item.price || item.shipping_fee || item.delivered_total || item.source_site) && (
+                                <CardContent className="space-y-1 pt-0 text-xs tabular-nums text-muted-foreground">
+                                    {item.price && <p>Item: {item.price}</p>}
+                                    {item.shipping_fee && <p>Shipping: {item.shipping_fee}</p>}
+                                    {item.delivered_total && <p>Total: {item.delivered_total}</p>}
+                                    {item.source_site && <p>{item.source_site}</p>}
                                 </CardContent>
                             )}
                         </Card>

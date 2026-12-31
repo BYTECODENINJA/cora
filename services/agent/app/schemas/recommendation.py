@@ -11,6 +11,8 @@ class RecommendationItem(BaseModel):
     url: HttpUrl
     summary: str | None = None
     price: str | None = None
+    shipping_fee: str | None = None
+    delivered_total: str | None = None
     image_url: str | None = None
     source_site: str | None = None
 
@@ -26,6 +28,7 @@ class RecommendationExtraction(BaseModel):
 
     items: list[RecommendationItem] = Field(min_length=1, max_length=10)
     sources_used: list[str] = Field(default_factory=list)
+    summary: str | None = None
 
 
 class TaskResult(BaseModel):

@@ -20,6 +20,12 @@ hosts:
   - www.amazon.com
   - ebay.com
   - www.ebay.com
+  - jumia.co.ke
+  - www.jumia.co.ke
+  - saruk.co.ke
+  - www.saruk.co.ke
+  - avechi.co.ke
+  - www.avechi.co.ke
 
   # Electronics
   - bestbuy.com
