@@ -1,1 +1,1 @@
-""" Cora - An autonomous web agent. FAST API application package"""
+""" Cora - An cora. FAST API application package"""
